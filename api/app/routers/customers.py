@@ -10,27 +10,22 @@ from ..schemas import CustomerCreate, CustomerResponse, CustomerUpdate
 router = APIRouter(prefix="/customers", tags=["Customers"])
 
 # 1. LIST ALL CUSTOMERS
-# 1. SEARCH OR LIST ALL CUSTOMERS
+from typing import List, Optional
+
 @router.get("/", response_model=List[CustomerResponse])
 def list_customers(
-        query: Optional[str] = Query(None, description="Search by name or email"),
+        query: Optional[str] = None,
         db: Session = Depends(get_db),
         current_user: models.User = Depends(auth.get_current_user)):
-    """Fetch customers. Supports multi-word full name and email searches."""
-    db_query = db.query(Customer)
-
-    if query and query.strip():
-        search_terms = query.strip().split()
-        for term in search_terms:
-            t = f"%{term}%"
-            # Each word in the query must match first_name, last_name, or email
-            db_query = db_query.filter(
-                (Customer.first_name.ilike(t)) |
-                (Customer.last_name.ilike(t)) |
-                (Customer.email.ilike(t))
-            )
-
-    return db_query.all()
+    """Fetch customers, optionally filtered by name or email."""
+    q = db.query(Customer)
+    if query:
+        q = q.filter(
+            (Customer.first_name.ilike(f"%{query}%")) |
+            (Customer.last_name.ilike(f"%{query}%")) |
+            (Customer.email.ilike(f"%{query}%"))
+        )
+    return q.all()
 
 # 2. GET A SINGLE CUSTOMER BY ID
 @router.get("/{customer_id}", response_model=CustomerResponse)

@@ -10,27 +10,20 @@ from ..schemas import SalesmanCreate, SalesmanResponse, SalesmanUpdate
 router = APIRouter(prefix="/salesmen", tags=["salesmen"])
 
 # 1. LIST ALL Salesmen
+from typing import List, Optional
+
 @router.get("/", response_model=List[SalesmanResponse])
 def list_salesmen(
-        query: Optional[str] = Query(None, description="Search salesman by name or email"),
+        name: Optional[str] = None,
         db: Session = Depends(get_db),
         current_user: models.User = Depends(auth.get_current_user)):
-    """Fetch all Salesmen or filter by multi-word name or email if query is provided."""
-    db_query = db.query(Salesman)
-
-    if query and query.strip():
-        search_terms = query.strip().split()
-        for term in search_terms:
-            t = f"%{term}%"
-            # Every word in the query must match first_name, last_name, or email
-            db_query = db_query.filter(
-                (Salesman.first_name.ilike(t)) |
-                (Salesman.last_name.ilike(t)) |
-                (Salesman.email.ilike(t))
-            )
-
-    return db_query.all()
-
+    """Fetch salesmen, optionally filtered by first or last name."""
+    query = db.query(Salesman)
+    if name:
+        query = query.filter(
+            (Salesman.first_name.ilike(f"%{name}%")) | (Salesman.last_name.ilike(f"%{name}%"))
+        )
+    return query.all()
 # 2. GET A SINGLE Salesman BY ID
 @router.get("/{salesman_id}", response_model=SalesmanResponse)
 def get_salesman(
